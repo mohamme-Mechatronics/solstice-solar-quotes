@@ -36,7 +36,14 @@ export const CURS: Record<Cur, { label: string; sym: string; name: string }> = {
 };
 // Catalog prices are stored in USD; the chosen currency multiplies them by its rate (units per 1 USD).
 let CUR: { c: Cur; rate: number } = { c: "USD", rate: 1 };
+// Company shown on the Arabic brand line of the quote PDF; nothing else changes.
+export type Brand = "rafal" | "jawbi";
+export const BRANDS: Record<Brand, string> = { rafal: "رافــــــــال", jawbi: "الجوبي" };
+let BRAND: Brand = "rafal";
 const usd = (n: number) => { const v = n * CUR.rate; return CUR.c === "USD" ? "$" + v.toLocaleString("en-US", { maximumFractionDigits: 2 }) : v.toLocaleString("en-US", { maximumFractionDigits: 2 }) + " " + CURS[CUR.c].sym; };
+// Racks section: EVE and HITHIUM rack rows are shown under their own cell button; other racks show under both.
+export const rackCellOk = (key: string, cell: "EVE" | "HITHIUM") =>
+  key.startsWith("RACK_EVE_") ? cell === "EVE" : key.startsWith("RACK_HITHIUM_") ? cell === "HITHIUM" : true;
 const specsOf = (r: Row) => (Array.isArray(r.specs) ? (r.specs as unknown[]).map(String) : []);
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 
@@ -266,7 +273,7 @@ export function quoteBody(no: string, cust: { name: string; phone: string; city:
   .qt .ft .meta{border-top:1px solid currentColor;padding:.4mm 1.5mm;font-size:7px;text-align:center}
   .qt .ft .meta-row{display:flex;align-items:center;justify-content:space-between;gap:2mm}
   .qt .ft .meta-row>span{white-space:nowrap}`;
-  const html = `<div class="qt"><div class="head-card"><img class="hdr" src="${o}/__l5e/assets-v1/046663ff-f418-47c4-889c-84e53354e484/quote-header.jpg"><div class="brand ar"><b>رافــــــــال</b>&nbsp;للتجارة والطاقة المتجددة</div><div class="brand en"><b>Rafal</b>&nbsp;Trading &amp; Renewable Energy</div></div>
+  const html = `<div class="qt"><div class="head-card"><img class="hdr" src="${o}/__l5e/assets-v1/046663ff-f418-47c4-889c-84e53354e484/quote-header.jpg"><div class="brand ar"><b>${BRANDS[BRAND]}</b>&nbsp;للتجارة والطاقة المتجددة</div><div class="brand en"><b>Rafal</b>&nbsp;Trading &amp; Renewable Energy</div></div>
   <table class="info"><colgroup><col style="width:43%"><col style="width:31%"><col style="width:26%"></colgroup><tbody>
   <tr><td class="cd">الأخــوة / ${esc(cust.name || "...........")}</td><td class="ml">عملة العرض :</td><td class="mv">${esc(CURS[CUR.c].name)}</td></tr>
   <tr><td class="cd">الموقع : ${esc(cust.city || "—")}</td><td class="ml">تاريخ عرض السعر :</td><td class="mv">${ltr(date)}</td></tr>
@@ -494,6 +501,11 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
   useEffect(() => { try { const r = JSON.parse(localStorage.getItem("rafal_rates_v2") ?? "null"); if (r) setRates((p) => ({ ...p, ...r, USD: 1 })); const c = localStorage.getItem("rafal_cur") as Cur | null; if (c && CURS[c]) setCurS(c); } catch { /* ignore */ } }, []);
   CUR = { c: cur, rate: rates[cur] || 1 };
   const setCur = (c: Cur) => { setCurS(c); localStorage.setItem("rafal_cur", c); };
+  const [brand, setBrandS] = useState<Brand>("rafal");
+  useEffect(() => { const b = localStorage.getItem("rafal_brand") as Brand | null; if (b && BRANDS[b]) setBrandS(b); }, []);
+  BRAND = brand;
+  const setBrand = (b: Brand) => { setBrandS(b); localStorage.setItem("rafal_brand", b); };
+  const [cell, setCell] = useState<"EVE" | "HITHIUM">("EVE");
   const [rateTxt, setRateTxt] = useState<string | null>(null);
   const setRate = (c: Cur, v: number) => setRates((p) => { const n = { ...p, [c]: v }; localStorage.setItem("rafal_rates_v2", JSON.stringify(n)); return n; });
   const [share, setShare] = useState(false);
@@ -507,7 +519,7 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
     }
     return m;
   }, [items]);
-  const list = (active === "custom" ? [] : byCat[active] ?? []).filter((r) => !q || (r.name + r.key).toLowerCase().includes(q.toLowerCase()));
+  const list = (active === "custom" ? [] : byCat[active] ?? []).filter((r) => active !== "racks" || rackCellOk(r.key, cell)).filter((r) => !q || (r.name + r.key).toLowerCase().includes(q.toLowerCase()));
   const chosen = Object.values(lines);
   const total = chosen.reduce((s, l) => s + l.price * l.qty, 0);
   const countIn = (k: string) => chosen.filter((l) => (k === "custom" ? l.key.startsWith("CUSTOM_") : byCat[k]?.some((r) => r.key === l.key))).length;
@@ -695,6 +707,11 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
       <section className="flex min-h-0 min-w-0 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="flex items-center gap-2 text-lg font-bold"><FilePlus2 className="h-5 w-5 text-primary" />إنشاء عرض سعر</h2>
+          <div className="flex flex-wrap items-center gap-1 text-xs">
+            {(["rafal", "jawbi"] as Brand[]).map((b) => (
+              <Button variant="imported" size="imported" key={b} type="button" onClick={() => setBrand(b)} className={`rounded-lg px-3 py-1.5 font-bold ${brand === b ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-muted/70"}`}>{b === "rafal" ? "رافال" : "الجوبي"}</Button>
+            ))}
+          </div>
           <div className="flex w-full flex-wrap items-center gap-1 text-xs sm:mr-auto sm:w-auto">
             <span className="text-muted-foreground">العملة:</span>
             {(Object.keys(CURS) as Cur[]).map((c) => (
@@ -759,6 +776,9 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
         <div key={active} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card animate-in fade-in slide-in-from-bottom-2 duration-300">
           <div className="flex items-center gap-2 border-b bg-muted/40 p-2.5">
             <span className="font-bold">{TABLES.find((t) => t.k === active)?.t}</span>
+            {active === "racks" && (["EVE", "HITHIUM"] as const).map((c) => (
+              <Button variant="imported" size="imported" key={c} type="button" onClick={() => setCell(c)} className={`rounded-lg px-2.5 py-1 text-xs font-bold ${cell === c ? "bg-primary text-primary-foreground" : "bg-background border"}`}>خلايا {c}</Button>
+            ))}
             {active !== "custom" && <label className="mr-auto flex min-w-0 max-w-[60%] items-center gap-1 rounded-lg border bg-background px-2"><Search className="h-4 w-4 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث..." className="w-full min-w-0 sm:w-36 bg-transparent py-1 text-sm outline-none" /></label>}
           </div>
           {active === "custom" ? (
