@@ -1,0 +1,17 @@
+{
+  "name": "رافال للطاقة المتجددة",
+  "short_name": "رافال",
+  "description": "الأصناف وعروض الأسعار — يعمل بدون إنترنت",
+  "lang": "ar",
+  "dir": "rtl",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/__l5e/assets-v1/a0ed85b1-07d9-4f80-8086-2d6481716fe2/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/__l5e/assets-v1/e2169e4a-d7e6-4bcc-be6c-ad524ceb59af/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
