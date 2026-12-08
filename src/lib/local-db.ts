@@ -19,6 +19,26 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString
 
 const seedRows = () => seed as unknown as CatalogRow[];
 
+// Products renamed after a device had already saved the catalog. The stored row is
+// rewritten only while it still carries the old name, so a name typed by the user
+// by hand is never overwritten.
+const RENAMES: { key: string; from: string; to: string }[] = [
+  { key: "RACK_EVE_HV_51V_314AH", from: "بطارية راك EVE عالية الجهد 51.2 فولت 314 أمبير — 16.076 كيلوواط ساعة", to: "بطارية رافال عالية الجهد Rack-mounted high-voltage Energy storage battery 51.2 فولت 314 أمبير — 16.076 كيلوواط ساعة" },
+  { key: "RACK_EVE_HV_6_MODULES", from: "مجموعة راكات EVE عالية الجهد 6 بطاريات — 96.46 كيلوواط ساعة", to: "مجموعة راكات رافال عالية الجهد Rack-mounted high-voltage Energy storage battery 6 بطاريات — 96.46 كيلوواط ساعة" },
+  { key: "RACK_EVE_HV_8_MODULES", from: "مجموعة راكات EVE عالية الجهد 8 بطاريات — 128.61 كيلوواط ساعة", to: "مجموعة راكات رافال عالية الجهد Rack-mounted high-voltage Energy storage battery 8 بطاريات — 128.61 كيلوواط ساعة" },
+  { key: "RACK_EVE_HV_9_MODULES", from: "مجموعة راكات EVE عالية الجهد 9 بطاريات — 144.7 كيلوواط ساعة", to: "مجموعة راكات رافال عالية الجهد Rack-mounted high-voltage Energy storage battery 9 بطاريات — 144.7 كيلوواط ساعة" },
+  { key: "RACK_EVE_HV_10_MODULES", from: "مجموعة راكات EVE عالية الجهد 10 بطاريات — 160.77 كيلوواط ساعة", to: "مجموعة راكات رافال عالية الجهد Rack-mounted high-voltage Energy storage battery 10 بطاريات — 160.77 كيلوواط ساعة" },
+  { key: "RACK_EVE_HV_13_MODULES", from: "مجموعة راكات EVE عالية الجهد 13 بطاريات — 209 كيلوواط ساعة", to: "مجموعة راكات رافال عالية الجهد Rack-mounted high-voltage Energy storage battery 13 بطاريات — 209 كيلوواط ساعة" },
+  { key: "RACK_EVE_HV_14_MODULES", from: "مجموعة راكات EVE عالية الجهد 14 بطاريات — 225 كيلوواط ساعة", to: "مجموعة راكات رافال عالية الجهد Rack-mounted high-voltage Energy storage battery 14 بطاريات — 225 كيلوواط ساعة" },
+  { key: "RACK_EVE_HV_15_MODULES", from: "مجموعة راكات EVE عالية الجهد 15 بطاريات — 241 كيلوواط ساعة", to: "مجموعة راكات رافال عالية الجهد Rack-mounted high-voltage Energy storage battery 15 بطاريات — 241 كيلوواط ساعة" },
+];
+
+const applyRenames = (rows: CatalogRow[]) =>
+  rows.map((r) => {
+    const fix = RENAMES.find((x) => x.key === r.key);
+    return fix && r.name === fix.from ? { ...r, name: fix.to, updated_at: now() } : r;
+  });
+
 // Devices that already hold a catalog get any catalog item added to the seed later,
 // unless the user deleted it (deleted keys are remembered and never re-added).
 async function catalog(): Promise<CatalogRow[]> {
@@ -31,8 +51,10 @@ async function catalog(): Promise<CatalogRow[]> {
   const deleted = new Set((await get<string[]>(K.del)) ?? []);
   const have = new Set(v.map((r) => r.key));
   const missing = seedRows().filter((r) => !have.has(r.key) && !deleted.has(r.key));
-  if (!missing.length) return v;
-  const next = [...v, ...missing];
+  const renamed = applyRenames(v);
+  const changed = renamed.some((r, i) => r !== v[i]);
+  if (!missing.length && !changed) return v;
+  const next = [...renamed, ...missing];
   await set(K.cat, next);
   return next;
 }

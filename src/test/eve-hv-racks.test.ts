@@ -10,6 +10,23 @@ vi.mock("idb-keyval", () => ({
 }));
 const { listCatalog } = await import("@/lib/local-db");
 
+const EN = "Rack-mounted high-voltage Energy storage battery";
+const NAMED = [
+  "RACK_EVE_HV_51V_314AH",
+  "RACK_EVE_HV_6_MODULES",
+  "RACK_EVE_HV_8_MODULES",
+  "RACK_EVE_HV_9_MODULES",
+  "RACK_EVE_HV_10_MODULES",
+  "RACK_EVE_HV_13_MODULES",
+  "RACK_EVE_HV_14_MODULES",
+  "RACK_EVE_HV_15_MODULES",
+];
+const nameOf = (key: string) => {
+  const row = rows.find((r) => r.key === key);
+  if (!row) throw new Error(`Missing catalog row ${key}`);
+  return row.name;
+};
+
 describe("EVE rack prices supplied in USD", () => {
   it.each([
     ["RACK_EVE_HV_51V_314AH", 2200],
@@ -40,18 +57,52 @@ describe("EVE rack prices supplied in USD", () => {
   });
 });
 
+describe("rack names carry the RAFAL brand", () => {
+  it.each(NAMED)("%s is named as a RAFAL high-voltage energy storage battery", (key) => {
+    const name = nameOf(key);
+    expect(name).toContain("رافال عالية الجهد");
+    expect(name).toContain(EN);
+    expect(name).not.toContain("EVE");
+    expect(seed.find((r) => r.key === key)?.name).toBe(name);
+  });
+
+  it("no rack row is still named after EVE", () => {
+    expect(rows.filter((r) => /EVE/i.test(r.name)).map((r) => r.key)).toEqual([]);
+  });
+});
+
+describe("a device that saved the old rack names", () => {
+  beforeEach(() => store.clear());
+
+  it("shows the RAFAL name and keeps the supplied price", async () => {
+    const old = "بطارية راك EVE عالية الجهد 51.2 فولت 314 أمبير — 16.076 كيلوواط ساعة";
+    store.set("rafal:catalog", seed.map((r) => (r.key === "RACK_EVE_HV_51V_314AH" ? { ...r, name: old } : r)));
+    const out = await listCatalog();
+    const row = out.find((r) => r.key === "RACK_EVE_HV_51V_314AH");
+    expect(row?.name).toBe(nameOf("RACK_EVE_HV_51V_314AH"));
+    expect(row?.price).toBe(2200);
+  });
+
+  it("keeps a rack name the user typed by hand", async () => {
+    store.set("rafal:catalog", seed.map((r) => (r.key === "RACK_EVE_HV_6_MODULES" ? { ...r, name: "اسمي الخاص" } : r)));
+    const out = await listCatalog();
+    expect(out.find((r) => r.key === "RACK_EVE_HV_6_MODULES")?.name).toBe("اسمي الخاص");
+  });
+});
+
 describe("racks reach an already-installed device", () => {
   beforeEach(() => store.clear());
   it("adds all ten rows in storage without overwriting an existing price", async () => {
     const old = seed.filter((r) => !r.key.startsWith("RACK_EVE_HV_"));
     const first = old[0];
     if (!first) throw new Error("Existing catalog required");
-    store.set("rafal:catalog", old.map((r) => r.key === first.key ? { ...r, price: 123 } : r));
+    store.set("rafal:catalog", old.map((r) => (r.key === first.key ? { ...r, price: 123 } : r)));
     const catalog = await listCatalog();
     expect(catalog.find((r) => r.key === first.key)?.price).toBe(123);
     for (const row of rows) {
       expect(catalog.filter((r) => r.key === row.key)).toHaveLength(1);
       expect(sectionsOf(row.key, row.category)).toEqual(["racks"]);
+      if (NAMED.includes(row.key)) expect(catalog.find((r) => r.key === row.key)?.name).toBe(row.name);
     }
   });
 });

@@ -2,6 +2,7 @@
 
 ## EVE high-voltage racks
 - [x] Add the single battery, seven rack groups and two separate accessories with supplied specifications and USD prices.
+- [x] Name every rack product as a RAFAL high-voltage energy storage battery and carry the rename onto devices that already saved the catalog.
 - [ ] Verify prices, EVE cells, installed catalog sync and quote selection/readback.
 
 ## Fire extinguishing breaker
