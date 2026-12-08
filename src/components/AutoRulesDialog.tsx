@@ -3,6 +3,7 @@ import { useState } from "react";
 import { X, Save, Plus, Trash2 } from "lucide-react";
 import { saveAutoRules } from "@/lib/local-db";
 import { emptyRule, kwOf, rulesOf, type AutoRule, type CatItem } from "@/lib/auto-rules";
+import { ItemName } from "@/components/ItemName";
 
 const SCOPES: [AutoRule["scope"], string][] = [["all", "كل العروض"], ["res", "كل العروض السكنية"], ["com", "كل العروض التجارية"], ["custom", "عروض بشروط معيّنة"]];
 const COUNTS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 75, 80, 100, 120, 150, 180, 200, 250, 300, 400, 500, 650];
@@ -44,7 +45,7 @@ export function AutoRulesDialog({ item, items, pw, onClose, onSaved }: { item: C
         </div>
         {msg && <p className="px-3 pt-2 text-xs text-destructive">{msg}</p>}
         <div className="flex-1 space-y-3 overflow-y-auto p-3">
-          <p className="text-sm font-medium">{item.name}</p>
+          <p className="text-sm font-medium"><ItemName name={item.name} /></p>
           <div className="flex flex-wrap gap-1.5">
             <Chip on={off} onClick={() => setOff(true)}>لا يُضاف تلقائيًا</Chip>
             <Chip on={!off} onClick={() => setOff(false)}>يُضاف تلقائيًا</Chip>

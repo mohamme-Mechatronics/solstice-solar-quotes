@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Search, FileText, Save, Pencil, X, Plus, Trash2, ChevronLeft, Zap } from "lucide-react";
 import { listCatalog, saveCatalogItem, createCatalogItem, deleteCatalogItem } from "@/lib/local-db";
 import { extraSectionsOf } from "@/lib/catalog-sections";
+import { ItemName } from "@/components/ItemName";
 import { AutoRulesDialog } from "@/components/AutoRulesDialog";
 import { rulesOf, type CatItem } from "@/lib/auto-rules";
 
@@ -86,7 +87,7 @@ export function Catalog({ pw }: { pw: string }) {
 
   const card = (r: Row) => (
     <div key={r.key} className={`min-w-0 rounded-xl border bg-card p-3 ${r.active ? "" : "opacity-60"}`}>
-      <p className="min-w-0 break-words text-sm font-medium [overflow-wrap:anywhere]">{r.name}</p>
+      <p className="min-w-0 break-words text-sm font-medium [overflow-wrap:anywhere]"><ItemName name={r.name} /></p>
       {(() => {
         const m = specsOf(r).join(" ").match(/(\d+)\s*خط دخول\s*(\d+)\s*خط خروج/);
         if (!m) return null;

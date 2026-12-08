@@ -8,6 +8,8 @@ import { BOT_PRESETS } from "@/lib/bot-presets";
 import { findQuotePageCut } from "@/lib/quote-page-cuts";
 import { drawQuoteImages, measureQuoteImages, type QuoteRasterImage } from "@/lib/quote-raster-images";
 import { sectionsOf } from "@/lib/catalog-sections";
+import { bidiName, nameParts } from "@/lib/bidi";
+import { ItemName } from "@/components/ItemName";
 
 type Row = Awaited<ReturnType<typeof listCatalog>>[number];
 type Line = { key: string; name: string; unit: string | null; price: number; qty: number; specs: string[]; auto?: boolean };
@@ -209,7 +211,14 @@ export function quoteBody(no: string, cust: { name: string; phone: string; city:
   const h = d.getHours() % 12 || 12;
   const stamp = `${date} ${p2(h)}:${p2(d.getMinutes())}:${p2(d.getSeconds())} ${d.getHours() >= 12 ? "PM" : "AM"}`;
   const ltr = (s: string) => `<span class="ltr">${esc(s)}</span>`;
-  const rows = lines.map((l, i) => `<tr class="it"><td class="c">${i + 1}</td><td class="nm"><div class="t">${esc(l.name)}</div>${showSpecs && l.specs.length ? `<div class="sp">${l.specs.map(specRow).join("")}</div>` : ""}</td><td class="c">${esc(l.unit ?? "حبة")}</td><td class="c">${l.qty}</td><td class="m">${ltr(money(l.price))}</td><td class="m">${ltr(money(l.price * l.qty))}</td></tr>`).join("");
+  // The English product phrase inside an Arabic name gets its own line, in the
+  // order it was written, instead of being reordered by the RTL layout.
+  const nameHtml = (n: string) => {
+    const { head, phrase, tail } = nameParts(n);
+    if (!phrase || phrase.split(" ").length < 3) return esc(bidiName(n));
+    return `${esc(head)}<span class="en">${esc(phrase)}</span>${esc(tail)}`;
+  };
+  const rows = lines.map((l, i) => `<tr class="it"><td class="c">${i + 1}</td><td class="nm"><div class="t">${nameHtml(l.name)}</div>${showSpecs && l.specs.length ? `<div class="sp">${l.specs.map(specRow).join("")}</div>` : ""}</td><td class="c">${esc(l.unit ?? "حبة")}</td><td class="c">${l.qty}</td><td class="m">${ltr(money(l.price))}</td><td class="m">${ltr(money(l.price * l.qty))}</td></tr>`).join("");
   const noteList = [
     "الأسعار غير شاملة أعمال التركيب ما لم تذكر خلاف ذلك.",
     ...(lines.some((l) => /كابل/.test(l.name)) ? ["كمية الكابل بالمتر وهي تقديرية ويتم تحديد الطول النهائي حسب طبيعة الموقع."] : []),
@@ -236,6 +245,7 @@ export function quoteBody(no: string, cust: { name: string; phone: string; city:
   .qt td.c{text-align:center;font-weight:700}
   .qt td.m{text-align:center;font-weight:700;white-space:nowrap}
   .qt .t{font-weight:800;font-size:13px;line-height:1.3;margin-bottom:4px;text-align:right}
+  .qt .t .en{display:block;direction:ltr;text-align:right}
   .qt .sp{font-size:10.5px;line-height:1.3;text-align:right}
   .qt .sp .sl{padding:2px 0 3px;border-bottom:1px dotted #9a9a9a;unicode-bidi:plaintext}.qt .sp .sl:last-child{border-bottom:0}
   .qt .sp b{font-weight:700;color:#181818}
@@ -767,7 +777,7 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
                   {list.map((r) => { const l = lines[r.key]; const sp = specsOf(r); return (
                     <tr key={r.key} onClick={() => toggle(r)} className={`cursor-pointer border-b transition-colors ${l ? "bg-accent text-accent-foreground" : "hover:bg-muted/50"}`}>
                       <td className="p-1 sm:p-2"><span className={`flex h-5 w-5 items-center justify-center rounded-md border-2 transition-all ${l ? "border-accent-foreground/25 bg-accent-foreground text-accent scale-110" : "border-muted-foreground/40"}`}>{l && <Check className="h-3.5 w-3.5" />}</span></td>
-                      <td className="min-w-0 break-words p-1 sm:p-2"><div className="font-semibold">{r.name}</div>{sp.length > 0 && <div className={`line-clamp-1 text-[11px] ${l ? "text-accent-foreground/75" : "text-muted-foreground"}`}>{sp.slice(0, 3).join(" · ")}</div>}</td>
+                      <td className="min-w-0 break-words p-1 sm:p-2"><div className="font-semibold"><ItemName name={r.name} /></div>{sp.length > 0 && <div className={`line-clamp-1 text-[11px] ${l ? "text-accent-foreground/75" : "text-muted-foreground"}`}>{sp.slice(0, 3).join(" · ")}</div>}</td>
                       <td className={`p-1 font-bold sm:whitespace-nowrap sm:p-2 ${l ? "text-accent-foreground" : "text-primary"}`}>{r.price != null ? usd(Number(r.price)) : "-"}{r.unit && <span className={`text-[10px] font-normal ${l ? "text-accent-foreground/75" : "text-muted-foreground"}`}> / {r.unit}</span>}</td>
                       <td className="p-1 sm:p-2" onClick={(e) => l && e.stopPropagation()}>
                         {l && (
@@ -801,7 +811,7 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
           {chosen.length === 0 && <li className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">اضغط على أي صنف من الجداول لإضافته</li>}
           {chosen.map((l) => (
             <li key={l.key} className="flex items-center gap-2 rounded-md bg-muted/50 px-2 py-1 text-xs animate-in fade-in slide-in-from-left-2">
-              <div className="min-w-0 flex-1"><div className="font-semibold">{l.name}{l.auto && <span className="mr-1 rounded bg-primary/15 px-1 text-[9px] font-bold text-primary">تلقائي</span>}</div>{l.specs.length > 0 && <ul className="my-0.5 space-y-0.5 border-r-2 border-primary/40 pr-1.5 text-[10px] leading-snug text-muted-foreground">{l.specs.map((s, i) => { const k = s.indexOf(":"); return <li key={i}>{k > 0 && k < 60 ? <><b className="text-foreground">{s.slice(0, k + 1)}</b>{s.slice(k + 1)}</> : s}</li>; })}</ul>}<div className="mt-1 flex flex-wrap items-center gap-1 text-[10px]">
+              <div className="min-w-0 flex-1"><div className="font-semibold"><ItemName name={l.name} />{l.auto && <span className="mr-1 rounded bg-primary/15 px-1 text-[9px] font-bold text-primary">تلقائي</span>}</div>{l.specs.length > 0 && <ul className="my-0.5 space-y-0.5 border-r-2 border-primary/40 pr-1.5 text-[10px] leading-snug text-muted-foreground">{l.specs.map((s, i) => { const k = s.indexOf(":"); return <li key={i}>{k > 0 && k < 60 ? <><b className="text-foreground">{s.slice(0, k + 1)}</b>{s.slice(k + 1)}</> : s}</li>; })}</ul>}<div className="mt-1 flex flex-wrap items-center gap-1 text-[10px]">
                 <Button variant="imported" size="imported" type="button" aria-label="إنقاص" onClick={() => setQty(l.key, l.qty - 1)} className="rounded bg-card p-0.5"><Minus className="h-3 w-3" /></Button>
                 <input type="number" min={1} value={l.qty} onChange={(e) => setQty(l.key, Number(e.target.value))} className="w-11 rounded border bg-background px-1 text-center font-bold" />
                 <Button variant="imported" size="imported" type="button" aria-label="زيادة" onClick={() => setQty(l.key, l.qty + 1)} className="rounded bg-card p-0.5"><Plus className="h-3 w-3" /></Button>
@@ -813,7 +823,7 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
               {swapKey === l.key && (
                 <div className="mt-1 max-h-40 space-y-0.5 overflow-y-auto rounded border bg-card p-1">
                   {(byCat[catOfKey(l.key) ?? ""] ?? []).filter((r) => r.key !== l.key).map((r) => (
-                    <Button variant="imported" size="imported" key={r.key} type="button" onClick={() => { swapLine(l.key, r); setSwapKey(null); }} className="block w-full rounded px-1 py-0.5 text-right hover:bg-muted">{r.name} <b className="text-primary">{usd(Number(r.price ?? 0))}</b></Button>))}
+                    <Button variant="imported" size="imported" key={r.key} type="button" onClick={() => { swapLine(l.key, r); setSwapKey(null); }} className="block w-full rounded px-1 py-0.5 text-right hover:bg-muted"><ItemName name={r.name} /> <b className="text-primary">{usd(Number(r.price ?? 0))}</b></Button>))}
                 </div>)}
               </div>
               <b className="text-primary">{usd(l.qty * l.price)}</b>
