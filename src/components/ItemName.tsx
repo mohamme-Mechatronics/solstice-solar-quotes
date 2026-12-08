@@ -11,7 +11,7 @@ export function ItemName({ name }: { name: string }) {
   return (
     <>
       {head}
-      <span className="block" dir="ltr">{phrase}</span>
+      <span className="mt-0.5 block text-right text-[0.8em] font-normal leading-tight opacity-75" dir="ltr">{phrase}</span>
       {tail}
     </>
   );
