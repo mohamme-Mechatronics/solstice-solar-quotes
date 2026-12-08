@@ -216,7 +216,7 @@ export function quoteBody(no: string, cust: { name: string; phone: string; city:
   const nameHtml = (n: string) => {
     const { head, phrase, tail } = nameParts(n);
     if (!phrase || phrase.split(" ").length < 3) return esc(bidiName(n));
-    return `${esc(head)}<span class="en">${esc(phrase)}</span>${esc(tail)}`;
+    return `${esc(head)} <span class="en">${esc(phrase)}</span>${tail ? " " + esc(tail) : ""}`;
   };
   const rows = lines.map((l, i) => `<tr class="it"><td class="c">${i + 1}</td><td class="nm"><div class="t">${nameHtml(l.name)}</div>${showSpecs && l.specs.length ? `<div class="sp">${l.specs.map(specRow).join("")}</div>` : ""}</td><td class="c">${esc(l.unit ?? "حبة")}</td><td class="c">${l.qty}</td><td class="m">${ltr(money(l.price))}</td><td class="m">${ltr(money(l.price * l.qty))}</td></tr>`).join("");
   const noteList = [
@@ -245,7 +245,7 @@ export function quoteBody(no: string, cust: { name: string; phone: string; city:
   .qt td.c{text-align:center;font-weight:700}
   .qt td.m{text-align:center;font-weight:700;white-space:nowrap}
   .qt .t{font-weight:800;font-size:13px;line-height:1.3;margin-bottom:4px;text-align:right}
-  .qt .t .en{display:block;direction:ltr;text-align:right}
+  .qt .t .en{direction:ltr;unicode-bidi:isolate}
   .qt .sp{font-size:10.5px;line-height:1.3;text-align:right}
   .qt .sp .sl{padding:2px 0 3px;border-bottom:1px dotted #9a9a9a;unicode-bidi:plaintext}.qt .sp .sl:last-child{border-bottom:0}
   .qt .sp b{font-weight:700;color:#181818}
