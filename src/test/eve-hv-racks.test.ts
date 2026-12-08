@@ -123,3 +123,15 @@ describe("racks reach an already-installed device", () => {
     }
   });
 });
+
+import seedNames from "@/data/seed-catalog.json";
+describe("names without model codes or capacity", () => {
+  const n = (k: string) => (seedNames as { key: string; name: string }[]).find((r) => r.key === k)?.name;
+  it("single HV battery has no voltage/capacity suffix", () => {
+    expect(n("RACK_EVE_HV_51V_314AH")).toBe("بطارية رافال عالية الجهد Rack-mounted high-voltage Energy storage battery");
+  });
+  it("inverter names drop the trailing model code", () => {
+    expect(n("INV_AXPERT_VM2_1200")).toBe("محولات رافال 1200 وات Axpert VM II");
+    expect(n("INV_AXPERT_KING2_6K")).toBe("محولات رافال 6000 كنج توين الجيل الثاني Axpert KING II");
+  });
+});

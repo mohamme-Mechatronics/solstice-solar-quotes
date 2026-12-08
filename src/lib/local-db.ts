@@ -31,8 +31,20 @@ const RENAMES: { key: string; from: string[]; to: string }[] = [
   {
     key: "RACK_EVE_HV_51V_314AH",
     from: ["بطارية راك EVE عالية الجهد 51.2 فولت 314 أمبير — 16.076 كيلوواط ساعة"],
-    to: `بطارية رافال عالية الجهد ${EN} 51.2 فولت 314 أمبير — 16.076 كيلوواط ساعة`,
+    to: `بطارية رافال عالية الجهد ${EN}`,
   },
+  {
+    key: "RACK_EVE_HV_51V_314AH",
+    from: [`بطارية رافال عالية الجهد ${EN} 51.2 فولت 314 أمبير — 16.076 كيلوواط ساعة`],
+    to: `بطارية رافال عالية الجهد ${EN}`,
+  },
+  // Inverter names drop the trailing model code (e.g. "1200-12"); the owner does not want it shown.
+  ...([
+    ["INV_AXPERT_VM2_1200", "محولات رافال 1200 وات Axpert VM II", " 1200-12"],
+    ["INV_AXPERT_VM2_2500", "محولات رافال 2500 وات Axpert VM II", " 2500-24"],
+    ["INV_AXPERT_VM2_3000", "محولات رافال 3000 وات الجيل الثاني Axpert VM II", " 3000-24"],
+    ["INV_AXPERT_KING2_6K", "محولات رافال 6000 كنج توين الجيل الثاني Axpert KING II", "-6000-48"],
+  ] as const).map(([key, to, code]) => ({ key, from: [to + code], to })),
   ...RACK_GROUPS.map(([count, energy]) => ({
     key: `RACK_EVE_HV_${count}_MODULES`,
     from: [
@@ -45,8 +57,8 @@ const RENAMES: { key: string; from: string[]; to: string }[] = [
 
 const applyRenames = (rows: CatalogRow[]) =>
   rows.map((r) => {
-    const fix = RENAMES.find((x) => x.key === r.key);
-    return fix?.from.includes(r.name) ? { ...r, name: fix.to, updated_at: now() } : r;
+    const fix = RENAMES.find((x) => x.key === r.key && x.from.includes(r.name));
+    return fix ? { ...r, name: fix.to, updated_at: now() } : r;
   });
 
 // Devices that already hold a catalog get any catalog item added to the seed later,

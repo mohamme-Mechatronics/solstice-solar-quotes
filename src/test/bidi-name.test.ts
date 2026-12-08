@@ -25,7 +25,7 @@ describe("rack names read in the right visual order", () => {
   });
 
   it("isolates the phrase but leaves the 51.2 with the Arabic unit that follows it", () => {
-    expect(bidiName(nameOf("RACK_EVE_HV_51V_314AH"))).toBe(
+    expect(bidiName(`بطارية رافال عالية الجهد ${EN} 51.2 فولت 314 أمبير — 16.076 كيلوواط ساعة`)).toBe(
       `بطارية رافال عالية الجهد ${LRI}${EN}${PDI} 51.2 فولت 314 أمبير — 16.076 كيلوواط ساعة`,
     );
   });
@@ -46,7 +46,7 @@ describe("the English phrase is pulled out of the name intact", () => {
   });
 
   it("keeps the count with the phrase and the Arabic units in the tail", () => {
-    expect(nameParts(nameOf("RACK_EVE_HV_51V_314AH"))).toEqual({
+    expect(nameParts(`بطارية رافال عالية الجهد ${EN} 51.2 فولت 314 أمبير — 16.076 كيلوواط ساعة`)).toEqual({
       head: "بطارية رافال عالية الجهد",
       phrase: EN,
       tail: "51.2 فولت 314 أمبير — 16.076 كيلوواط ساعة",
