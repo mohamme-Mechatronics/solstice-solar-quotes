@@ -1,5 +1,10 @@
 # Rafal repository import
 
+## Rack cleanup and AL-Jobi PDF heading
+- [x] Remove the group-components specification from EVE/HITHIUM catalogs and already-saved device catalogs.
+- [x] Show rack catalog items directly like inverters, without brand subfolders; preserve all products.
+- [x] Update the English company heading for the AL-Jobi selection and verify PDF download.
+
 ## EVE high-voltage racks
 - [x] Add the single battery, seven rack groups and two separate accessories with supplied specifications and USD prices.
 - [x] Name every rack product as a RAFAL high-voltage energy storage battery and carry the rename onto devices that already saved the catalog.

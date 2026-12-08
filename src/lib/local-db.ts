@@ -58,7 +58,16 @@ const RENAMES: { key: string; from: string[]; to: string }[] = [
 const applyRenames = (rows: CatalogRow[]) =>
   rows.map((r) => {
     const fix = RENAMES.find((x) => x.key === r.key && x.from.includes(r.name));
-    return fix ? { ...r, name: fix.to, updated_at: now() } : r;
+    const oldGroupSpec = "مكونات المجموعة: البطاريات فقط؛ صندوق التحكم والقواعد المعدنية أصناف منفصلة";
+    const removeGroupSpec = /^RACK_(EVE|HITHIUM)_HV_\d+_MODULES$/.test(r.key)
+      && Array.isArray(r.specs) && r.specs.includes(oldGroupSpec);
+    if (!fix && !removeGroupSpec) return r;
+    return {
+      ...r,
+      ...(fix ? { name: fix.to } : {}),
+      ...(removeGroupSpec && Array.isArray(r.specs) ? { specs: r.specs.filter((s: unknown) => s !== oldGroupSpec) } : {}),
+      updated_at: now(),
+    };
   });
 
 // Devices that already hold a catalog get any catalog item added to the seed later,

@@ -36,9 +36,10 @@ export const CURS: Record<Cur, { label: string; sym: string; name: string }> = {
 };
 // Catalog prices are stored in USD; the chosen currency multiplies them by its rate (units per 1 USD).
 let CUR: { c: Cur; rate: number } = { c: "USD", rate: 1 };
-// Company shown on the Arabic brand line of the quote PDF; nothing else changes.
+// Only the Arabic and English company names on the quote PDF change with this switch.
 export type Brand = "rafal" | "jawbi";
 export const BRANDS: Record<Brand, string> = { rafal: "رافــــــــال", jawbi: "الجوبي" };
+const ENGLISH_BRANDS: Record<Brand, string> = { rafal: "Rafal", jawbi: "AL-Jobi" };
 let BRAND: Brand = "rafal";
 const usd = (n: number) => { const v = n * CUR.rate; return CUR.c === "USD" ? "$" + v.toLocaleString("en-US", { maximumFractionDigits: 2 }) : v.toLocaleString("en-US", { maximumFractionDigits: 2 }) + " " + CURS[CUR.c].sym; };
 // Racks section: EVE and HITHIUM rack rows are shown under their own cell button; other racks show under both.
@@ -273,7 +274,7 @@ export function quoteBody(no: string, cust: { name: string; phone: string; city:
   .qt .ft .meta{border-top:1px solid currentColor;padding:.4mm 1.5mm;font-size:7px;text-align:center}
   .qt .ft .meta-row{display:flex;align-items:center;justify-content:space-between;gap:2mm}
   .qt .ft .meta-row>span{white-space:nowrap}`;
-  const html = `<div class="qt"><div class="head-card"><img class="hdr" src="${o}/__l5e/assets-v1/046663ff-f418-47c4-889c-84e53354e484/quote-header.jpg"><div class="brand ar"><b>${BRANDS[BRAND]}</b>&nbsp;للتجارة والطاقة المتجددة</div><div class="brand en"><b>Rafal</b>&nbsp;Trading &amp; Renewable Energy</div></div>
+  const html = `<div class="qt"><div class="head-card"><img class="hdr" src="${o}/__l5e/assets-v1/046663ff-f418-47c4-889c-84e53354e484/quote-header.jpg"><div class="brand ar"><b>${BRANDS[BRAND]}</b>&nbsp;للتجارة والطاقة المتجددة</div><div class="brand en"><b>${ENGLISH_BRANDS[BRAND]}</b>&nbsp;Trading &amp; Renewable Energy</div></div>
   <table class="info"><colgroup><col style="width:43%"><col style="width:31%"><col style="width:26%"></colgroup><tbody>
   <tr><td class="cd">الأخــوة / ${esc(cust.name || "...........")}</td><td class="ml">عملة العرض :</td><td class="mv">${esc(CURS[CUR.c].name)}</td></tr>
   <tr><td class="cd">الموقع : ${esc(cust.city || "—")}</td><td class="ml">تاريخ عرض السعر :</td><td class="mv">${ltr(date)}</td></tr>

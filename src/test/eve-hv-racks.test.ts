@@ -109,6 +109,20 @@ describe("a device that saved the old rack names", () => {
 
 describe("racks reach an already-installed device", () => {
   beforeEach(() => store.clear());
+  it.each(["EVE", "HITHIUM"])("removes the obsolete group components spec from stored %s racks without changing other data", async (cell) => {
+    const key = `RACK_${cell}_HV_6_MODULES`;
+    const oldGroupSpec = "مكونات المجموعة: البطاريات فقط؛ صندوق التحكم والقواعد المعدنية أصناف منفصلة";
+    const original = seed.find((r) => r.key === key);
+    if (!original) throw new Error("Rack seed required");
+    const customSpecs = [...original.specs, "ملاحظة خاصة", oldGroupSpec];
+    store.set("rafal:catalog", seed.map((r) => r.key === key ? { ...r, name: "اسمي الخاص", price: 123, specs: customSpecs } : r));
+    const out = await listCatalog();
+    const row = out.find((r) => r.key === key);
+    expect(row?.specs).toEqual([...original.specs, "ملاحظة خاصة"]);
+    expect(row?.name).toBe("اسمي الخاص");
+    expect(row?.price).toBe(123);
+    expect((await listCatalog()).find((r) => r.key === key)?.specs).toEqual(row?.specs);
+  });
   it("adds all ten rows in storage without overwriting an existing price", async () => {
     const old = seed.filter((r) => !r.key.startsWith("RACK_EVE_HV_"));
     const first = old[0];
