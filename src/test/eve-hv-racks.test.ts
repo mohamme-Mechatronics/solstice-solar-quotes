@@ -21,6 +21,7 @@ const NAMED = [
   "RACK_EVE_HV_14_MODULES",
   "RACK_EVE_HV_15_MODULES",
 ];
+const MODULE_COUNTS = [6, 8, 9, 10, 13, 14, 15] as const;
 const nameOf = (key: string) => {
   const row = rows.find((r) => r.key === key);
   if (!row) throw new Error(`Missing catalog row ${key}`);
@@ -66,6 +67,13 @@ describe("rack names carry the RAFAL brand", () => {
     expect(seed.find((r) => r.key === key)?.name).toBe(name);
   });
 
+  it.each(MODULE_COUNTS)("%i-battery rack uses the requested bilingual name", (count) => {
+    const key = `RACK_EVE_HV_${count}_MODULES`;
+    const expected = `راك بطاريات رافال عالية الجهد (${count}بطاريات) ${count} ${EN}`;
+    expect(nameOf(key)).toBe(expected);
+    expect(seed.find((r) => r.key === key)?.name).toBe(expected);
+  });
+
   it("no rack row is still named after EVE", () => {
     expect(rows.filter((r) => /EVE/i.test(r.name)).map((r) => r.key)).toEqual([]);
   });
@@ -81,6 +89,15 @@ describe("a device that saved the old rack names", () => {
     const row = out.find((r) => r.key === "RACK_EVE_HV_51V_314AH");
     expect(row?.name).toBe(nameOf("RACK_EVE_HV_51V_314AH"));
     expect(row?.price).toBe(2200);
+  });
+
+  it.each(MODULE_COUNTS)("updates the previous RAFAL group name for %i batteries", async (count) => {
+    const key = `RACK_EVE_HV_${count}_MODULES`;
+    const energy = { 6: "96.46", 8: "128.61", 9: "144.7", 10: "160.77", 13: "209", 14: "225", 15: "241" }[count];
+    const old = `مجموعة راكات رافال عالية الجهد ${EN} ${count} بطاريات — ${energy} كيلوواط ساعة`;
+    store.set("rafal:catalog", seed.map((r) => (r.key === key ? { ...r, name: old } : r)));
+    const out = await listCatalog();
+    expect(out.find((r) => r.key === key)?.name).toBe(nameOf(key));
   });
 
   it("keeps a rack name the user typed by hand", async () => {
