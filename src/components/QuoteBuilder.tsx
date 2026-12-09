@@ -227,7 +227,7 @@ export function quoteBody(no: string, cust: { name: string; phone: string; city:
     if (!phrase || phrase.split(" ").length < 3) return esc(bidiName(n));
     return `${esc(head)} <span class="en">${esc(phrase)}</span>${tail ? " " + esc(tail) : ""}`;
   };
-  const rows = lines.map((l, i) => `<tr class="it"><td class="c">${i + 1}</td><td class="nm"><div class="t">${nameHtml(l.name)}</div>${showSpecs && l.specs.length ? `<div class="sp">${l.specs.map(specRow).join("")}</div>` : ""}</td><td class="c">${esc(l.unit ?? "حبة")}</td><td class="c">${l.qty}</td><td class="m">${ltr(plain(l.price))}</td><td class="m">${ltr(money(l.price * l.qty))}</td></tr>`).join("");
+  const rows = lines.map((l, i) => `<tr class="it"><td class="c">${i + 1}</td><td class="nm"><div class="t">${nameHtml(l.name)}</div>${showSpecs && l.specs.length ? `<div class="sp">${l.specs.map(specRow).join("")}</div>` : ""}</td><td class="c">${esc(l.unit ?? "حبة")}</td><td class="c">${l.qty}</td><td class="m">${ltr(plain(l.price))}</td><td class="m"><span class="rtlm">${esc(money(l.price * l.qty))}</span></td></tr>`).join("");
   const noteList = [
     "الأسعار غير شاملة أعمال التركيب ما لم تذكر خلاف ذلك.",
     ...(lines.some((l) => /كابل/.test(l.name)) ? ["كمية الكابل بالمتر وهي تقديرية ويتم تحديد الطول النهائي حسب طبيعة الموقع."] : []),
@@ -241,6 +241,7 @@ export function quoteBody(no: string, cust: { name: string; phone: string; city:
   .qt .head-card{position:relative;width:208mm;height:36mm;margin:0 auto;border:1.2px solid #B5333B;border-radius:4mm;overflow:hidden;background:#fff;break-inside:avoid}
   .qt .brand{position:absolute;top:16%;height:19%;display:flex;align-items:center;font-size:14px;font-weight:800;line-height:1;white-space:nowrap;color:#181818}
   .qt .brand.ar{right:3%}.qt .brand.en{left:3%;direction:ltr;font-family:Cairo,sans-serif}
+  .qt .rtlm{direction:rtl;unicode-bidi:isolate;white-space:nowrap}
   .qt .brand b{color:#B5333B;font-weight:800}
   .qt .hdr{width:100%;height:100%;display:block;object-fit:fill}
   .qt .info{width:206mm;border-collapse:collapse;table-layout:fixed;margin:.5mm auto 0;font-size:11px;line-height:1.2;background:#fff}
@@ -283,7 +284,7 @@ export function quoteBody(no: string, cust: { name: string; phone: string; city:
   </tbody></table>
   <table class="items"><colgroup><col style="width:28px"><col><col style="width:58px"><col style="width:52px"><col style="width:90px"><col style="width:96px"></colgroup>
   <thead><tr><th>م</th><th>${showSpecs ? "اسم الصنف والمواصفات" : "اسم الصنف"}</th><th>الوحدة</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
-  <tbody>${rows}<tr class="tot"><td colspan="5" class="lbl">الإجمالي</td><td class="m">${ltr(money(total))}</td></tr></tbody></table>
+  <tbody>${rows}<tr class="tot"><td colspan="5" class="lbl">الإجمالي</td><td class="m"><span class="rtlm">${esc(money(total))}</span></td></tr></tbody></table>
   <div class="notes"><b>ملاحظات:</b> ${noteList.map((n, i) => `${i + 1}. ${esc(n)}`).join("<br>")}</div></div>`;
   const footer = `<table class="ft"><colgroup><col style="width:70mm"><col style="width:66mm"><col style="width:58mm"><col style="width:14mm"></colgroup><tbody><tr>
   <td><b class="ft-title">فروع رافال</b>صنعاء: شعوب – أمام مدرسة الخنساء<br>عدن: شارع عبد القوي</td>
