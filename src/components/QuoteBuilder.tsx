@@ -48,7 +48,8 @@ export const rackCellOk = (key: string, cell: "EVE" | "HITHIUM") =>
 const specsOf = (r: Row) => (Array.isArray(r.specs) ? (r.specs as unknown[]).map(String) : []);
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 
-const money = (n: number) => { const v = (n * CUR.rate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return CUR.c === "USD" ? "$ " + v : v + " " + CURS[CUR.c].sym; };
+const money = (n: number) => { const v = (n * CUR.rate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return v + " " + CURS[CUR.c].sym; };
+const plain = (n: number) => (n * CUR.rate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 // Spec printed verbatim as one continuous line, exactly as stored in the catalog.
 const specRow = (s: string) => {
   const i = s.indexOf(":");
@@ -226,7 +227,7 @@ export function quoteBody(no: string, cust: { name: string; phone: string; city:
     if (!phrase || phrase.split(" ").length < 3) return esc(bidiName(n));
     return `${esc(head)} <span class="en">${esc(phrase)}</span>${tail ? " " + esc(tail) : ""}`;
   };
-  const rows = lines.map((l, i) => `<tr class="it"><td class="c">${i + 1}</td><td class="nm"><div class="t">${nameHtml(l.name)}</div>${showSpecs && l.specs.length ? `<div class="sp">${l.specs.map(specRow).join("")}</div>` : ""}</td><td class="c">${esc(l.unit ?? "حبة")}</td><td class="c">${l.qty}</td><td class="m">${ltr(money(l.price))}</td><td class="m">${ltr(money(l.price * l.qty))}</td></tr>`).join("");
+  const rows = lines.map((l, i) => `<tr class="it"><td class="c">${i + 1}</td><td class="nm"><div class="t">${nameHtml(l.name)}</div>${showSpecs && l.specs.length ? `<div class="sp">${l.specs.map(specRow).join("")}</div>` : ""}</td><td class="c">${esc(l.unit ?? "حبة")}</td><td class="c">${l.qty}</td><td class="m">${ltr(plain(l.price))}</td><td class="m">${ltr(money(l.price * l.qty))}</td></tr>`).join("");
   const noteList = [
     "الأسعار غير شاملة أعمال التركيب ما لم تذكر خلاف ذلك.",
     ...(lines.some((l) => /كابل/.test(l.name)) ? ["كمية الكابل بالمتر وهي تقديرية ويتم تحديد الطول النهائي حسب طبيعة الموقع."] : []),
@@ -238,7 +239,7 @@ export function quoteBody(no: string, cust: { name: string; phone: string; city:
   .qt .ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
   .qt bdi{unicode-bidi:isolate}
   .qt .head-card{position:relative;width:208mm;height:36mm;margin:0 auto;border:1.2px solid #B5333B;border-radius:4mm;overflow:hidden;background:#fff;break-inside:avoid}
-  .qt .brand{position:absolute;top:9%;height:19%;display:flex;align-items:center;font-size:14px;font-weight:800;line-height:1;white-space:nowrap;color:#181818}
+  .qt .brand{position:absolute;top:16%;height:19%;display:flex;align-items:center;font-size:14px;font-weight:800;line-height:1;white-space:nowrap;color:#181818}
   .qt .brand.ar{right:3%}.qt .brand.en{left:3%;direction:ltr;font-family:Cairo,sans-serif}
   .qt .brand b{color:#B5333B;font-weight:800}
   .qt .hdr{width:100%;height:100%;display:block;object-fit:fill}
