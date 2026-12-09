@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { applyAutoRules, type CatItem } from "@/lib/auto-rules";
 import { useQuery } from "@tanstack/react-query";
 import { Search, FilePlus2, Save, Minus, Plus, Trash2, Check, Zap, Battery, Sun, Box, ShieldCheck, Server, Home, Cpu, Cable, Wrench, Printer, History, Share2, X, Download, Droplets } from "lucide-react";
-import { listCatalog, listCustomers, saveQuote, listQuotes, sendAttachment, ensureCustomerByPhone, getKwhPrice, setKwhPrice } from "@/lib/local-db";
+import { listCatalog, listCustomers, saveQuote, listQuotes, ensureCustomerByPhone, getKwhPrice, setKwhPrice } from "@/lib/local-db";
 import { BOT_PRESETS } from "@/lib/bot-presets";
 import { findQuotePageCut } from "@/lib/quote-page-cuts";
 import { drawQuoteImages, measureQuoteImages, type QuoteRasterImage } from "@/lib/quote-raster-images";
@@ -49,6 +49,13 @@ const specsOf = (r: Row) => (Array.isArray(r.specs) ? (r.specs as unknown[]).map
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 
 const money = (n: number) => { const v = (n * CUR.rate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return v + " " + CURS[CUR.c].sym; };
+// Yemeni numbers are typed as 9 digits (or with a leading 0); the 967 country code is added.
+export const yemenPhone = (raw: string) => {
+  const d = raw.replace(/\D/g, "").replace(/^00/, "");
+  if (/^\d{9}$/.test(d)) return "967" + d;
+  if (/^0\d{9}$/.test(d)) return "967" + d.slice(1);
+  return d;
+};
 const plain = (n: number) => (n * CUR.rate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 // Spec printed verbatim as one continuous line, exactly as stored in the catalog.
 const specRow = (s: string) => {
@@ -464,7 +471,7 @@ export async function quotePdfBase64(no: string, cust: { name: string; phone: st
 }
 
 export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCustomerId?: string | null }) {
-  const listC = listCatalog, listCu = listCustomers, save = saveQuote, sendA = sendAttachment, listQ = listQuotes, ensureC = ensureCustomerByPhone;
+  const listC = listCatalog, listCu = listCustomers, save = saveQuote, listQ = listQuotes, ensureC = ensureCustomerByPhone;
   const [sharePhone, setSharePhone] = useState("");
   const { data: rows = [] } = useQuery(({ queryKey: ["catalog"], queryFn: () => listC({ data: { pw } }) }));
   const { data: customers = [], refetch: refetchCu } = useQuery(({ queryKey: ["quote-customers"], queryFn: () => listCu({ data: { pw } }) }));
@@ -571,9 +578,9 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
   const pickCustomer = (id: string) => {
     setCustId(id || null);
     const c = customers.find((x) => x.id === id);
-    if (c) setCust({ name: c.name ?? "", phone: c.phone, city: c.city ?? "" });
+    if (c) setCust({ name: c.name ?? "", phone: c.phone.startsWith("name:") ? "" : c.phone, city: c.city ?? "" });
   };
-  if (custId && !cust.phone) { const c = customers.find((x) => x.id === custId); if (c) setCust({ name: c.name ?? "", phone: c.phone, city: c.city ?? "" }); }
+  if (custId && !cust.phone) { const c = customers.find((x) => x.id === custId); if (c) setCust({ name: c.name ?? "", phone: c.phone.startsWith("name:") ? "" : c.phone, city: c.city ?? "" }); }
 
   const [no, setNo] = useState<string | null>(null);
   const [generated, setGenerated] = useState(false);
@@ -589,10 +596,10 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
             setPreview({ url, name: `عرض سعر ${num} - ${cust.name || "عميل"}.pdf`, html: doc });
       setGenerated(true); setMsg(null);
       // Every customer entered on a quote goes straight into the customer base.
-      let ph = cust.phone.replace(/\D/g, "").replace(/^00/, "");
-      if (/^0?7\d{8}$/.test(ph)) ph = "967" + ph.replace(/^0/, "");
-      if (/^\d{9,15}$/.test(ph)) {
-        ensureC({ data: { pw, phone: ph, name: cust.name.trim() || undefined, city: cust.city.trim() || undefined } })
+      const ph = yemenPhone(cust.phone);
+      const key = /^\d{9,15}$/.test(ph) ? ph : cust.name.trim() ? "name:" + cust.name.trim() : "";
+      if (key) {
+        ensureC({ data: { pw, phone: key, name: cust.name.trim() || undefined, city: cust.city.trim() || undefined } })
           .then((r) => { setCustId(r.id); void refetchCu(); })
           .catch((e) => setMsg("تعذر حفظ العميل: " + (e as Error).message));
       }
@@ -627,34 +634,29 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
   };
   void quoteHtml;
   const doShare = async (toId: string) => {
-    setBusy(true); setMsg(null);
-    try {
-      const num = no ?? "RAFAL-Q-" + Date.now().toString().slice(-6);
-      const b64 = await quotePdfBase64(num, cust, chosen, notes, showSpecs);
-      const to = customers.find((c) => c.id === toId);
-      await sendA({ data: { pw, id: toId, text: `عرض سعر ${num}`, file_name: `عرض سعر ${num} - ${cust.name || "..........."}.pdf`, mime: "application/pdf", b64 } });
-      setShare(false); setMsg(`تم إرسال عرض السعر إلى ${to?.name || to?.phone}`);
-    } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+    const to = customers.find((c) => c.id === toId);
+    const p = to && /^\d{9,15}$/.test(to.phone) ? to.phone : "";
+    if (to) { setCustId(to.id); setCust({ name: to.name ?? "", phone: p, city: to.city ?? "" }); }
+    await openWhatsApp(p, to ? { name: to.name ?? "", phone: p, city: to.city ?? "" } : undefined);
+    setShare(false);
   };
   const shareToPhone = async () => {
-    let p = sharePhone.replace(/\D/g, "").replace(/^00/, "");
-    if (/^0?7\d{8}$/.test(p)) p = "967" + p.replace(/^0/, "");
-    if (!/^\d{9,15}$/.test(p)) return setMsg("رقم غير صحيح");
+    const p = yemenPhone(sharePhone);
+    if (!/^967\d{9}$/.test(p) && !/^\d{10,15}$/.test(p)) return setMsg("رقم غير صحيح — أدخل 9 أرقام");
     setBusy(true);
     try {
       const r = await ensureC({ data: { pw, phone: p, name: cust.name || undefined } });
       setBusy(false); await doShare(r.id); setSharePhone(""); void refetchCu?.();
     } catch (e) { setMsg((e as Error).message); setBusy(false); }
   };
-  const openWhatsApp = async () => {
+  const openWhatsApp = async (target?: string, who?: { name: string; phone: string; city: string }) => {
     if (!chosen.length) return setMsg("اختر صنفا واحدا على الأقل");
-    let ph = (sharePhone || cust.phone).replace(/\D/g, "").replace(/^00/, "");
-    if (/^0?7\d{8}$/.test(ph)) ph = "967" + ph.replace(/^0/, "");
+    const ph = yemenPhone(target ?? (sharePhone || cust.phone));
     if (ph && !/^\d{9,15}$/.test(ph)) return setMsg("رقم غير صحيح");
     setBusy(true); setMsg(null);
     try {
       const num = no ?? "RAFAL-Q-" + Date.now().toString().slice(-6);
-      const b64 = await quotePdfBase64(num, cust, chosen, notes, showSpecs);
+      const b64 = await quotePdfBase64(num, who ?? cust, chosen, notes, showSpecs);
       const bin = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
       const file = new File([bin], `عرض سعر ${num}.pdf`, { type: "application/pdf" });
       if (navigator.canShare?.({ files: [file] })) {
@@ -662,9 +664,7 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
       } else {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(file); a.download = file.name; a.click();
-        let p = (sharePhone || cust.phone).replace(/\D/g, "").replace(/^00/, "");
-        if (/^0?7\d{8}$/.test(p)) p = "967" + p.replace(/^0/, "");
-        window.open(`https://wa.me/${p}`, "_blank");
+        window.open(`https://wa.me/${ph}`, "_blank");
         setMsg("تم تنزيل الملف — أرفقه في محادثة واتساب");
       }
     } catch (e) { if ((e as Error).name !== "AbortError") setMsg((e as Error).message); } finally { setBusy(false); }
@@ -821,7 +821,7 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
       <aside className="flex min-h-0 flex-col gap-1.5 rounded-xl border bg-card p-2 shadow-sm">
         <select value={custId ?? ""} onChange={(e) => pickCustomer(e.target.value)} className="rounded-md border bg-background px-2 py-1 text-xs">
           <option value="">— العميل: جديد / بدون —</option>
-          {customers.map((c) => <option key={c.id} value={c.id}>{c.name || c.phone} {c.name ? `(${c.phone})` : ""}</option>)}
+          {customers.map((c) => <option key={c.id} value={c.id}>{c.name || c.phone} {c.name && !c.phone.startsWith("name:") ? `(${c.phone})` : ""}</option>)}
         </select>
         <div className="grid grid-cols-3 gap-1">
           <input value={cust.name} onChange={(e) => setCust({ ...cust, name: e.target.value })} placeholder="الاسم" className="min-w-0 rounded-md border bg-background px-1.5 py-1 text-xs" />
@@ -874,7 +874,7 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
             <div className="flex max-h-[80vh] w-full max-w-md flex-col gap-2 rounded-xl bg-card p-3 shadow-xl" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center justify-between"><b>إرسال عرض السعر PDF إلى</b><Button variant="imported" size="imported" onClick={() => setShare(false)}><X className="h-4 w-4" /></Button></div>
               <form onSubmit={(e) => { e.preventDefault(); void shareToPhone(); }} className="flex gap-1.5 rounded-lg border-2 border-primary/40 p-2">
-                <input dir="ltr" value={sharePhone} onChange={(e) => setSharePhone(e.target.value.replace(/[^\d+]/g, ""))} inputMode="tel" placeholder="رقم واتساب مثل 77XXXXXXX" className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm" />
+                <div dir="ltr" className="flex min-w-0 flex-1 items-center rounded-md border bg-background"><span className="border-r px-2 text-sm font-bold text-muted-foreground">+967</span><input dir="ltr" value={sharePhone} onChange={(e) => setSharePhone(e.target.value.replace(/\D/g, "").slice(0, 9))} inputMode="numeric" maxLength={9} placeholder="7XXXXXXXX" aria-label="رقم واتساب" className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm outline-hidden" /></div>
                 <Button variant="imported" size="imported" type="submit" disabled={busy} className="rounded-md bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-50">إرسال</Button>
               </form>
               <Button variant="imported" size="imported" type="button" disabled={busy} onClick={() => void openWhatsApp()} className="flex items-center justify-center gap-1.5 rounded-lg bg-primary py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">إرسال ملف PDF عبر واتساب (بدون قيود)</Button>
@@ -883,7 +883,7 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
               <div className="min-h-0 flex-1 overflow-y-auto">
                 {customers.filter((c) => !shareQ || ((c.name ?? "") + c.phone).includes(shareQ)).map((c) => (
                   <Button variant="imported" size="imported" key={c.id} disabled={busy} onClick={() => doShare(c.id)} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-right text-sm hover:bg-muted disabled:opacity-50">
-                    <span className="font-semibold">{c.name || "بدون اسم"}</span><span dir="ltr" className="text-xs text-muted-foreground">{c.phone}</span>
+                    <span className="font-semibold">{c.name || "بدون اسم"}</span><span dir="ltr" className="text-xs text-muted-foreground">{c.phone.startsWith("name:") ? "" : "+" + c.phone}</span>
                   </Button>))}
               </div>
               {busy && <p className="text-center text-xs text-primary">جارٍ إنشاء الملف وإرساله...</p>}
@@ -896,7 +896,8 @@ export function QuoteBuilder({ pw, initialCustomerId }: { pw: string; initialCus
               <div className="flex items-center gap-2 border-b p-2">
                 <b className="flex-1 truncate text-sm">{preview.name}</b>
                 <Button variant="imported" size="imported" onClick={download} className="flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground"><Download className="h-4 w-4" />حفظ PDF</Button>
-                <Button variant="imported" size="imported" onClick={closePreview} className="rounded-md p-1.5 hover:bg-muted"><X className="h-4 w-4" /></Button>
+                <Button variant="imported" size="imported" onClick={closePreview} className="rounded-md bg-muted px-3 py-1.5 text-xs font-bold">تعديل</Button>
+                <Button variant="imported" size="imported" onClick={closePreview} aria-label="إغلاق" className="rounded-md p-1.5 hover:bg-muted"><X className="h-4 w-4" /></Button>
               </div>
               <iframe title="معاينة عرض السعر" srcDoc={preview.html} className="min-h-0 w-full flex-1 bg-background" />
               <div className="grid grid-cols-3 gap-2 border-t p-2">
